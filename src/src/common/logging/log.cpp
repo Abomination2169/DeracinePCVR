@@ -232,7 +232,12 @@ void Switch(std::string_view game_filename) {
     }
 #endif
     UpdateSinks();
-    UpdateLogLevels(EmulatorSettings.GetLogFilter());
+    // Optional per-launch diagnostics without modifying user/config.json.
+    if (const char* filter = std::getenv("SHADPS4_LOG_FILTER"); filter && *filter) {
+        UpdateLogLevels(filter);
+    } else {
+        UpdateLogLevels(EmulatorSettings.GetLogFilter());
+    }
 
     g_shad_file_sink->_size_limit = EmulatorSettings.GetLogSizeLimit();
     g_shad_file_sink->session_file_helper_.open(

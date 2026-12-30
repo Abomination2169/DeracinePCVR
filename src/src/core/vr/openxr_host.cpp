@@ -2424,10 +2424,18 @@ struct OpenXrHost::Impl {
         xrEnumerateSwapchainFormats(session, count, &count, formats.data());
         // What is handed over is encoded the way displays want it, and the image has to say
         // so: a runtime takes anything else for linear light and shows it too bright.
-        static constexpr vk::Format Wanted[] = {vk::Format::eR8G8B8A8Srgb,
-                                                vk::Format::eB8G8R8A8Srgb};
+        // Keep the working default; allow a controlled format A/B test with VDXR.
+        // The existing blit performs format conversion when FrameFormat differs.
+        const bool prefer_bgra = EnvFlag("SHADPS4_XR_PREFER_BGRA", false);
+        const std::array wanted_formats = prefer_bgra
+            ? std::array{vk::Format::eB8G8R8A8Srgb, vk::Format::eR8G8B8A8Srgb}
+            : std::array{vk::Format::eR8G8B8A8Srgb, vk::Format::eB8G8R8A8Srgb};
+        for (const auto format : formats) {
+            LOG_INFO(Core_Vr, "OpenXR runtime offers swapchain format {}",
+                     vk::to_string(static_cast<vk::Format>(format)));
+        }
         swapchain_format = vk::Format::eUndefined;
-        for (const vk::Format wanted : Wanted) {
+        for (const vk::Format wanted : wanted_formats) {
             if (std::ranges::find(formats, static_cast<int64_t>(wanted)) != formats.end()) {
                 swapchain_format = wanted;
                 break;
@@ -2437,6 +2445,10 @@ struct OpenXrHost::Impl {
             LOG_ERROR(Core_Vr, "The headset's runtime offers no picture format that can be used");
             swapchain_failed = true;
             return false;
+        }
+
+        if (prefer_bgra && swapchain_format != vk::Format::eB8G8R8A8Srgb) {
+            LOG_WARNING(Core_Vr, "BGRA requested but not offered; keeping supported RGBA format");
         }
 
         XrSwapchainCreateInfo info{XR_TYPE_SWAPCHAIN_CREATE_INFO};
