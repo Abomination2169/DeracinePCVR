@@ -23,6 +23,19 @@ void RegisterLib(Core::Loader::SymbolsResolver* sym) {
     RegisterlibSceLibcInternalMemory(sym);
     RegisterlibSceLibcInternalIo(sym);
     RegisterlibSceLibcInternalThreads(sym);
+#ifndef SHADPS4_ENABLE_FEX_GUEST_CPU
+    // Native HLE fallback only: the sysmodule loader calls RegisterLib when the
+    // dumped libSceLibcInternal.sprx is absent. Do not force these over a real module.
+    LIB_FUNCTION("3GPpjQdAMTw", "libSceLibcInternal", 1, "libSceLibcInternal",
+                 fex_libc_cxa_guard_acquire);
+    LIB_FUNCTION("9rAeANT2tyE", "libSceLibcInternal", 1, "libSceLibcInternal",
+                 fex_libc_cxa_guard_release);
+    LIB_FUNCTION("2emaaluWzUw", "libSceLibcInternal", 1, "libSceLibcInternal",
+                 fex_libc_cxa_guard_abort);
+    LIB_FUNCTION("tsvEmnenz48", "libSceLibcInternal", 1, "libSceLibcInternal",
+                 fex_libc_cxa_atexit);
+    LOG_WARNING(Lib_LibcInternal, "Native C++ initialization HLE fallback enabled");
+#endif
 }
 
 void ForceRegisterLib(Core::Loader::SymbolsResolver* sym) {

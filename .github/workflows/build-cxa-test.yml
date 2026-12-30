@@ -1,0 +1,61 @@
+name: Deracine PCVR Windows C++ startup diagnostic
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [diagnostic/cxa-startup]
+    paths:
+      - src/**
+      - native-cxa-startup.patch
+      - .github/workflows/build-cxa-test.yml
+
+permissions:
+  contents: read
+
+jobs:
+  windows-sdl:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout diagnostic branch
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Setup CMake and Ninja
+        uses: lukka/get-cmake@latest
+      - name: Setup Visual Studio shell
+        uses: egor-tensin/vs-shell@v2
+        with:
+          arch: x64
+      - name: Fetch upstream submodules
+        run: python tools/fetch-submodules.py
+      - name: Configure native Windows OpenXR
+        shell: pwsh
+        run: |
+          cmake -G Ninja -B build -S src `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_C_COMPILER=clang-cl `
+            -DCMAKE_CXX_COMPILER=clang-cl `
+            -DENABLE_UPDATER=OFF `
+            -DENABLE_TESTS=OFF `
+            -DENABLE_OPENXR=ON `
+            -DENABLE_FEX_GUEST_CPU=OFF
+          if ($LASTEXITCODE -ne 0) { throw "CMake failed" }
+      - name: Compile
+        run: cmake --build build --config Release --parallel $env:NUMBER_OF_PROCESSORS
+      - name: Stage executable and verification metadata only
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path artifact | Out-Null
+          Copy-Item build/shadPS4.exe artifact/shadps4.exe
+          Copy-Item native-cxa-startup.patch artifact/
+          Copy-Item LICENSE artifact/
+          $sha = (Get-FileHash artifact/shadps4.exe -Algorithm SHA256).Hash
+          "SHA256: $sha" | Set-Content artifact/SHA256.txt
+          "Upstream e89138f12dfeb9830a92ce167e1354fa390b5a15; native C++ HLE startup diagnostic" | Set-Content artifact/BUILD.txt
+      - name: Upload diagnostic Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeracinePCVR-native-CXA-startup-test
+          path: artifact/
+          if-no-files-found: error
