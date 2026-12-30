@@ -9,6 +9,13 @@
 #include "core/memory.h"
 #include "memory_map.h"
 
+// MemoryProt includes named combined values; preserve their names rather than
+// letting newer magic_enum versions auto-detect a single-bit-only flags enum.
+template <>
+struct magic_enum::customize::enum_range<Core::MemoryProt> {
+    static constexpr bool is_flags = false;
+};
+
 using namespace ImGui;
 
 namespace Core::Devtools::Widget {
