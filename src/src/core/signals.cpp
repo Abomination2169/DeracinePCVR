@@ -193,6 +193,24 @@ static LONG WINAPI SignalHandler(EXCEPTION_POINTERS* pExp) noexcept {
         Common::Log::Flush();
     } else {
         LOG_CRITICAL(Debug, "Unhandled Exception code {:#x} at {}", code, address);
+        if (code == EXCEPTION_ACCESS_VIOLATION && pExp && pExp->ExceptionRecord &&
+            pExp->ExceptionRecord->NumberParameters >= 2) {
+            const auto* record = pExp->ExceptionRecord;
+            const auto operation = record->ExceptionInformation[0];
+            LOG_CRITICAL(Debug, "Access violation: {} address {:#x}",
+                         operation == 0 ? "read" : operation == 1 ? "write" :
+                         operation == 8 ? "execute" : "unknown operation",
+                         record->ExceptionInformation[1]);
+#if defined(_M_X64) || defined(__x86_64__)
+            if (const auto* ctx = pExp->ContextRecord) {
+                LOG_CRITICAL(Debug,
+                             "Fault registers: rip={:#x} rax={:#x} rbx={:#x} rcx={:#x} "
+                             "rdx={:#x} rsi={:#x} rdi={:#x} rsp={:#x} rbp={:#x}",
+                             ctx->Rip, ctx->Rax, ctx->Rbx, ctx->Rcx, ctx->Rdx,
+                             ctx->Rsi, ctx->Rdi, ctx->Rsp, ctx->Rbp);
+            }
+#endif
+        }
         LogCallers(true);
         Common::Singleton<Core::Emulator>::Instance()->Shutdown();
         Common::Log::Flush();

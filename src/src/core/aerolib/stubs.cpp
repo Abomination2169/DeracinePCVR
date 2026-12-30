@@ -3,6 +3,8 @@
 
 #include <atomic>
 #include <cstring>
+#include <mutex>
+#include <unordered_map>
 
 #include "common/logging/log.h"
 #include "core/aerolib/aerolib.h"
@@ -65,6 +67,8 @@ consteval auto MakeStubArray(std::index_sequence<Is...>) {
 
 constexpr auto stub_handlers = MakeStubArray(std::make_index_sequence<MAX_STUBS>{});
 static u32 UsedStubEntries;
+static std::mutex StubMutex;
+static std::unordered_map<std::string, u32> StubSlots;
 
 u64 GetStub(const char* nid) {
     // These heavily used file APIs occur after the named-stub capacity in the generated aerolib
@@ -85,7 +89,16 @@ u64 GetStub(const char* nid) {
     if (std::strcmp(nid, "kBwCPsYX-m4") == 0) {
         return reinterpret_cast<u64>(&Libraries::Kernel::sceKernelFstat);
     }
+    // Relocations of the same NID can occur thousands of times, especially when
+    // late-loaded modules trigger another relocation pass. A stub's behavior is
+    // determined only by its NID, so reuse the existing immutable slot.
+    std::lock_guard lock{StubMutex};
+    if (const auto cached = StubSlots.find(nid); cached != StubSlots.end()) {
+        return (u64)stub_handlers[cached->second];
+    }
     if (UsedStubEntries >= MAX_STUBS) {
+        LOG_ERROR(Core, "Named stub capacity exhausted ({} unique NIDs); overflow nid={}",
+                  UsedStubEntries, nid);
         return (u64)&UnknownStub;
     }
 
@@ -96,7 +109,10 @@ u64 GetStub(const char* nid) {
         stub_nids[UsedStubEntries] = entry;
     }
 
-    return (u64)stub_handlers[UsedStubEntries++];
+    const u32 index = UsedStubEntries;
+    StubSlots.emplace(nid, index);
+    ++UsedStubEntries;
+    return (u64)stub_handlers[index];
 }
 
 } // namespace Core::AeroLib

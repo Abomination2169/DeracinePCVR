@@ -52,10 +52,10 @@ jobs:
           Copy-Item LICENSE artifact/
           $sha = (Get-FileHash artifact/shadps4.exe -Algorithm SHA256).Hash
           "SHA256: $sha" | Set-Content artifact/SHA256.txt
-          "Upstream e89138f12dfeb9830a92ce167e1354fa390b5a15; native C++ HLE startup diagnostic" | Set-Content artifact/BUILD.txt
+          "Upstream e89138f12dfeb9830a92ce167e1354fa390b5a15; native C++ HLE startup + named stub deduplication and fault diagnostics; commit $env:GITHUB_SHA" | Set-Content artifact/BUILD.txt
       - name: Upload diagnostic Windows executable
         uses: actions/upload-artifact@v4
         with:
-          name: DeracinePCVR-native-CXA-startup-test
+          name: DeracinePCVR-native-CXA-stub-diagnostics-test
           path: artifact/
           if-no-files-found: error
